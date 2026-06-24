@@ -10,6 +10,9 @@ import {
 } from 'recharts';
 import { UsageDay } from '../../../types/usage';
 
+import type { TooltipContentProps } from 'recharts';
+import type { NameType, ValueType } from 'recharts/types/component/DefaultTooltipContent';
+
 interface Props {
   days: UsageDay[];
   dailyLimit?: number;
@@ -24,15 +27,19 @@ const formatShortDate = (dateStr: string): string => {
   });
 };
 
-const CustomTooltip = ({ active, payload, label }: any) => {
+const CustomTooltip = ({
+  active,
+  payload,
+  label,
+}: TooltipContentProps<ValueType, NameType>) => {
   if (!active || !payload?.length) return null;
 
-  const committed = payload.find((p: any) => p.dataKey === 'committed')?.value ?? 0;
-  const reserved = payload.find((p: any) => p.dataKey === 'reserved')?.value ?? 0;
+  const committed = Number(payload.find((p) => p.dataKey === 'committed')?.value ?? 0);
+  const reserved = Number(payload.find((p) => p.dataKey === 'reserved')?.value ?? 0);
 
   return (
     <div className="rounded-xl border border-border bg-card px-4 py-3 shadow-lg text-xs space-y-1.5 min-w-[140px]">
-      <p className="font-medium text-foreground mb-1">{formatShortDate(label)}</p>
+      <p className="font-medium text-foreground mb-1">{formatShortDate(String(label ?? ''))}</p>
       <div className="flex items-center gap-2">
         <span className="inline-block w-2 h-2 rounded-full bg-danger" />
         <span className="text-muted-foreground">Committed</span>
@@ -83,7 +90,10 @@ const UsageBarChart = ({ days, dailyLimit }: Props) => {
             allowDecimals={false}
           />
 
-          <Tooltip content={<CustomTooltip />} cursor={{ fill: 'rgb(var(--muted))/0.6', radius: 8 }} />
+          <Tooltip
+            content={CustomTooltip}
+            cursor={{ fill: 'rgb(var(--muted))/0.6', radius: 8 }}
+          />
 
           {dailyLimit && (
             <ReferenceLine
