@@ -1,16 +1,15 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """
-    Developed by @edyatl <edyatl@yandex.ru> April 2026
-    https://github.com/edyatl
+Developed by @edyatl <edyatl@yandex.ru> April 2026
+https://github.com/edyatl
 
 """
+
 import hmac
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import jwt
-from jwt import ExpiredSignatureError, PyJWTError
 
 from api.config import config as settings
 

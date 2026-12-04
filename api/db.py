@@ -1,21 +1,19 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """
-    Developed by @edyatl <edyatl@yandex.ru> April 2026
-    https://github.com/edyatl
+Developed by @edyatl <edyatl@yandex.ru> April 2026
+https://github.com/edyatl
 
 """
-
-from sqlmodel import SQLModel
 
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.orm import sessionmaker
+from sqlmodel import SQLModel
+
 from api.config import config as cfg
 
-
 engine = create_async_engine(
-    cfg.DATABASE_URL, 
-    echo=True, 
+    cfg.DATABASE_URL,
+    echo=True,
     future=True,
     pool_pre_ping=True,
     pool_size=5,
@@ -24,9 +22,7 @@ engine = create_async_engine(
 )
 
 # Create a session maker for async sessions
-async_session_maker = sessionmaker(
-    engine, class_=AsyncSession, expire_on_commit=False
-)
+async_session_maker = sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
 
 
 async def init_db():
@@ -39,4 +35,3 @@ async def init_db():
 async def get_session() -> AsyncSession:
     async with async_session_maker() as session:
         yield session
-

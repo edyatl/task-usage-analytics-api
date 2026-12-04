@@ -1,22 +1,21 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """
-    Developed by @edyatl <edyatl@yandex.ru> April 2026
-    https://github.com/edyatl
+Developed by @edyatl <edyatl@yandex.ru> April 2026
+https://github.com/edyatl
 
 """
+
 from datetime import UTC, date, datetime, timedelta
-from typing import Optional
 
 import sqlalchemy as sa
-from sqlalchemy import func, text
+from sqlalchemy import func
 from sqlmodel import select
 
 from api.config import config as settings
 from api.db import AsyncSession
 from api.logger import get_cls_logger
 from api.models import DailyUsageEvents, Users
-from api.usage.schemas import UsageStats, DayStats, SummaryStats, PeakDay, Period
+from api.usage.schemas import DayStats, PeakDay, Period, SummaryStats, UsageStats
 
 _DEFAULT_DAILY_LIMIT: int = 30
 _MIN_DAYS: int = 1
@@ -33,8 +32,8 @@ class UsageService:
         self,
         user_id: int,
         session: AsyncSession,
-        days: Optional[int] = None,
-        reference_date: Optional[date] = None,
+        days: int | None = None,
+        reference_date: date | None = None,
     ) -> UsageStats:
         """Return usage statistics for *user_id* over the last *days* calendar days.
 
@@ -56,7 +55,10 @@ class UsageService:
 
         self.logger.info(
             "Fetching usage stats: user_id=%s days=%s range=[%s, %s]",
-            user_id, days, date_from, date_to,
+            user_id,
+            days,
+            date_from,
+            date_to,
         )
 
         plan_tier, daily_limit = await self._resolve_plan(user_id, session)
@@ -83,16 +85,14 @@ class UsageService:
     # Private helpers
     # ------------------------------------------------------------------
 
-    async def _resolve_plan(
-        self, user_id: int, session: AsyncSession
-    ) -> tuple[str, int]:
+    async def _resolve_plan(self, user_id: int, session: AsyncSession) -> tuple[str, int]:
         """Return (plan_tier, daily_limit) for *user_id*.
 
         Returns ("unknown", default_limit) when the user row is absent.
         """
-        user: Optional[Users] = (
-            await session.execute(select(Users).where(Users.id == user_id))
-        ).scalars().first()
+        user: Users | None = (
+            (await session.execute(select(Users).where(Users.id == user_id))).scalars().first()
+        )
 
         if user is None:
             self.logger.warning("User not found: user_id=%s", user_id)
@@ -151,18 +151,16 @@ class UsageService:
         Returns:
             A SQLAlchemy query object.
         """
-        date_spine = (
-            sa.select(
-                sa.cast(
-                    func.generate_series(
-                        sa.cast(date_from, sa.Date),
-                        sa.cast(date_to, sa.Date),
-                        sa.cast(sa.literal("1 day"), sa.Interval),
-                    ),
-                    sa.Date,
-                ).label("day")
-            ).cte("date_spine")
-        )
+        date_spine = sa.select(
+            sa.cast(
+                func.generate_series(
+                    sa.cast(date_from, sa.Date),
+                    sa.cast(date_to, sa.Date),
+                    sa.cast(sa.literal("1 day"), sa.Interval),
+                ),
+                sa.Date,
+            ).label("day")
+        ).cte("date_spine")
 
         date_key_expr = sa.cast(date_spine.c.day, sa.String)
 
@@ -240,9 +238,7 @@ class UsageService:
                 committed=row.committed,
                 reserved=row.reserved,
                 limit=daily_limit,
-                utilization=(
-                    0.0 if daily_limit == 0 else round(row.committed / daily_limit, 4)
-                ),
+                utilization=(0.0 if daily_limit == 0 else round(row.committed / daily_limit, 4)),
             )
             for row in rows
         ]
@@ -277,9 +273,7 @@ class UsageService:
             else:
                 break
 
-        avg_daily: float = (
-            round(total_committed / window, 2) if window > 0 else 0.0
-        )
+        avg_daily: float = round(total_committed / window, 2) if window > 0 else 0.0
 
         return SummaryStats(
             total_committed=total_committed,

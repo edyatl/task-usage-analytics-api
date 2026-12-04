@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """
-    Developed by @edyatl <edyatl@yandex.ru> April 2026
-    https://github.com/edyatl
+Developed by @edyatl <edyatl@yandex.ru> April 2026
+https://github.com/edyatl
 
 """
+
+import functools
+import inspect
 import logging
 import sys
-import inspect
-import functools
-from typing import Callable, Any
+from collections.abc import Callable
+from typing import Any
 
 from api.config import config as cfg
 
@@ -71,6 +72,7 @@ def log_entry_exit(logger: logging.Logger) -> Callable:
         async def create_user(payload: UserIn) -> UserOut:
             ...
     """
+
     def decorator(func: Callable) -> Callable:
         @functools.wraps(func)
         def wrapper(*args: Any, **kwargs: Any) -> Any:
@@ -78,5 +80,7 @@ def log_entry_exit(logger: logging.Logger) -> Callable:
             result = func(*args, **kwargs)
             logger.debug("← %s  result=%s", func.__name__, result)
             return result
+
         return wrapper
+
     return decorator

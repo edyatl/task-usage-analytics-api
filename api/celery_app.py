@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """
-    Developed by @edyatl <edyatl@yandex.ru> April 2026
-    https://github.com/edyatl
+Developed by @edyatl <edyatl@yandex.ru> April 2026
+https://github.com/edyatl
 
 """
+
 import os
+
 from celery import Celery
-from celery.schedules import crontab
-from api.logger import get_func_logger
+
 from api.config import config as cfg
 
 API_URL = cfg.API_INTERNAL_URL
@@ -36,8 +36,8 @@ celery_app.conf.update(
 
 celery_app.conf.beat_schedule = {
     # "call-celery-task-every-24-hours": {
-        # "task": "call_celery_task",
-        # "schedule": crontab(hour=6, minute=0),  # Every 24 hours
+    # "task": "call_celery_task",
+    # "schedule": crontab(hour=6, minute=0),  # Every 24 hours
     # },
 }
 
@@ -45,11 +45,9 @@ celery_app.conf.beat_schedule = {
 
 
 @celery_app.task(
-    name='call_celery_task',
+    name="call_celery_task",
 )
 def call_celery_task():
     """
     Celery task template.
     """
-    pass
-

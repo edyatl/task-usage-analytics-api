@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """
-    Developed by @edyatl <edyatl@yandex.ru> April 2026
-    https://github.com/edyatl
+Developed by @edyatl <edyatl@yandex.ru> April 2026
+https://github.com/edyatl
 
 """
-from fastapi import APIRouter, Depends, HTTPException, Response, status
-from fastapi.responses import JSONResponse
+
 from typing import Any  # Import Any type
 
+from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi.responses import JSONResponse
+
+from api.auth.dependencies import get_current_user
 from api.auth.schemas import LoginRequest, TokenResponse
 from api.auth.service import ACCESS_TOKEN_TTL_SECONDS, AuthService
-from api.auth.dependencies import get_current_user
 
 auth_router = APIRouter()
 
@@ -25,7 +26,7 @@ def _set_auth_cookie(response: Response, token: str) -> None:
         httponly=True,
         secure=True,
         samesite="lax",
-        max_age=ACCESS_TOKEN_TTL_SECONDS,   # single source of truth
+        max_age=ACCESS_TOKEN_TTL_SECONDS,  # single source of truth
     )
 
 

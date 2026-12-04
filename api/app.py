@@ -1,25 +1,26 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """
-    Developed by @edyatl <edyatl@yandex.ru> April 2026
-    https://github.com/edyatl
+Developed by @edyatl <edyatl@yandex.ru> April 2026
+https://github.com/edyatl
 
 """
+
 import logging
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from redis import asyncio as aioredis
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
-from sqlalchemy.ext.asyncio import AsyncEngine
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engine
 from sqlalchemy.orm import sessionmaker
-from api.config import config as cfg
-from api.db import init_db
-from api.usage.routes import usage_router
+
 from api.auth.routes import auth_router
+from api.config import config as cfg
 
 # Logging setup
-from api.logger import get_cls_logger, get_func_logger, log_entry_exit
+from api.logger import get_func_logger
+from api.usage.routes import usage_router
+
 logger = get_func_logger()
 
 # Suppress INFO logs for specific libraries
@@ -46,10 +47,7 @@ app.add_middleware(
 DATABASE_URL = cfg.DATABASE_URL
 engine: AsyncEngine = create_async_engine(DATABASE_URL, echo=False)
 AsyncSessionLocal = sessionmaker(
-    autocommit=False,
-    autoflush=False,
-    bind=engine,
-    class_=AsyncSession
+    autocommit=False, autoflush=False, bind=engine, class_=AsyncSession
 )
 
 # Redis settings
@@ -61,14 +59,14 @@ redis_client = aioredis.from_url(REDIS_URL, password=cfg.REDIS_PASSWORD)
 async def test_services():
     """Test database and Redis connectivity on startup."""
     logger.info("Starting service checks...")
-    
+
     try:
         async with engine.connect() as conn:
             await conn.execute(text("SELECT 1"))
         logger.info("Database connection: OK")
     except Exception as e:
         logger.error(f"Database connection: FAILED ({e})")
-    
+
     try:
         await redis_client.ping()
         logger.info("Redis connection: OK")
@@ -79,10 +77,10 @@ async def test_services():
 
     # Try to initialize database
     # try:
-        # await init_db()
-        # logger.info("Database initialization: OK")
+    # await init_db()
+    # logger.info("Database initialization: OK")
     # except Exception as e:
-        # logger.error(f"Database initialization: FAILED ({e})")
+    # logger.error(f"Database initialization: FAILED ({e})")
 
 
 @app.get("/")

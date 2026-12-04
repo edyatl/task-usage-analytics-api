@@ -1,22 +1,23 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """
-    Developed by @edyatl <edyatl@yandex.ru> April 2026
-    https://github.com/edyatl
+Developed by @edyatl <edyatl@yandex.ru> April 2026
+https://github.com/edyatl
 
 """
-import pytest
-from unittest.mock import AsyncMock, MagicMock, Mock, patch
+
 from datetime import UTC, date, datetime, timedelta
 from types import SimpleNamespace
+from unittest.mock import AsyncMock, MagicMock, patch
 
+import pytest
 import pytest_asyncio
+
 from api.usage.service import UsageService
 
+# ------------------------------------------------------------------
+# fixtures
+# ------------------------------------------------------------------
 
-# ------------------------------------------------------------------
-# fixtures 
-# ------------------------------------------------------------------
 
 @pytest_asyncio.fixture
 async def mock_session():
@@ -27,8 +28,9 @@ async def mock_session():
 
 
 # ------------------------------------------------------------------
-# helpers 
+# helpers
 # ------------------------------------------------------------------
+
 
 def _make_row(day: date, committed: int, reserved: int) -> SimpleNamespace:
     """Return an object whose attributes match the named columns in the query."""
@@ -41,15 +43,13 @@ def _make_user(plan_tier: str = "pro") -> SimpleNamespace:
 
 
 # ------------------------------------------------------------------
-# tests 
+# tests
 # ------------------------------------------------------------------
 
-class TestUsageService:
 
+class TestUsageService:
     @pytest.mark.asyncio
-    async def test_only_committed_counts_in_usage_reserved_shown_separately(
-        self, mock_session
-    ):
+    async def test_only_committed_counts_in_usage_reserved_shown_separately(self, mock_session):
         """committed and reserved are tracked independently; utilization uses
         only committed / daily_limit."""
 
@@ -142,7 +142,7 @@ class TestUsageService:
 
         assert len(days_list) == 1
         assert days_list[0].committed == 0
-        assert days_list[0].reserved == 3   # expired 2 were filtered by SQL
+        assert days_list[0].reserved == 3  # expired 2 were filtered by SQL
         assert days_list[0].utilization == pytest.approx(0.0, abs=1e-4)
 
     @pytest.mark.asyncio
@@ -175,7 +175,7 @@ class TestUsageService:
                 user_id=user_id,
                 session=mock_session,
                 days=5,
-                reference_date=date_to,         # pins window to [2024-01-01, 2024-01-05]
+                reference_date=date_to,  # pins window to [2024-01-01, 2024-01-05]
             )
 
         expected_dates = [str(date(2024, 1, i)) for i in range(1, 6)]
@@ -220,9 +220,7 @@ class TestUsageService:
         assert day.utilization == pytest.approx(0.0, abs=1e-4)
 
     @pytest.mark.asyncio
-    async def test_day_with_no_db_rows_returns_zero_committed_and_reserved(
-        self, mock_session
-    ):
+    async def test_day_with_no_db_rows_returns_zero_committed_and_reserved(self, mock_session):
         """
         Regression test: LEFT JOIN ghost rows have committed_at IS NULL,
         which an unguarded CASE incorrectly counts as reserved=1.
@@ -306,22 +304,27 @@ class TestUsageService:
 
             # days=None → defaults to 7
             stats = await usage_service.get_usage_stats(
-                user_id=user_id, session=mock_session, days=None,
+                user_id=user_id,
+                session=mock_session,
+                days=None,
             )
             assert stats.period.to_date == str(today)
             assert stats.period.from_date == str(today - timedelta(days=6))
 
             # days=0 → clamped to 1
             stats = await usage_service.get_usage_stats(
-                user_id=user_id, session=mock_session, days=0,
+                user_id=user_id,
+                session=mock_session,
+                days=0,
             )
             assert stats.period.to_date == str(today)
-            assert stats.period.from_date == str(today)   # 1-day window: from == to
+            assert stats.period.from_date == str(today)  # 1-day window: from == to
 
             # days=91 → clamped to 90
             stats = await usage_service.get_usage_stats(
-                user_id=user_id, session=mock_session, days=91,
+                user_id=user_id,
+                session=mock_session,
+                days=91,
             )
             assert stats.period.to_date == str(today)
             assert stats.period.from_date == str(today - timedelta(days=89))
-

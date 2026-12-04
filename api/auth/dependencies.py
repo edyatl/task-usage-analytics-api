@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """
-    Developed by @edyatl <edyatl@yandex.ru> April 2026
-    https://github.com/edyatl
+Developed by @edyatl <edyatl@yandex.ru> April 2026
+https://github.com/edyatl
 
 """
+
 import jwt
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -24,9 +24,8 @@ def get_current_user(
     Cookie takes precedence so browser clients work without JS token handling.
     Bearer header is accepted as a fallback for API / CLI clients.
     """
-    token: str | None = (
-        request.cookies.get("access_token")
-        or (credentials.credentials if credentials else None)
+    token: str | None = request.cookies.get("access_token") or (
+        credentials.credentials if credentials else None
     )
     if not token:
         raise HTTPException(
