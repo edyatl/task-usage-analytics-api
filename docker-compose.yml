@@ -3,8 +3,8 @@
 services:
   api:
     build:
-      context: ./api
-      dockerfile: Dockerfile.api
+      context: .
+      dockerfile: api/Dockerfile.api
       args:
         UID: ${UID:-1000}
         GID: ${GID:-1000}
@@ -129,8 +129,8 @@ services:
 
   celery:
     build:
-      context: ./api
-      dockerfile: Dockerfile.celery
+      context: .
+      dockerfile: api/Dockerfile.celery
       args:
         UID: ${UID:-1000}
         GID: ${GID:-1000}

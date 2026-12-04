@@ -1,36 +1,39 @@
-# Use the latest stable Python image
+# syntax=docker/dockerfile:1
+
 FROM python:3.14-slim
 
-# Define build arguments for user and group IDs
-ARG UID
-ARG GID
+ARG UID=1000
+ARG GID=1000
 ENV USERNAME=appuser
 ENV GROUPNAME=appgroup
 ENV WORKDIR=/home/appuser/app
+ENV UV_SYSTEM_PYTHON=1
+ENV UV_COMPILE_BYTECODE=1
+ENV UV_LINK_MODE=copy
 
-# Create group and user only if they don't already exist
 RUN if ! getent group ${GID} >/dev/null; then groupadd -g ${GID} ${GROUPNAME}; fi && \
     if ! id -u ${UID} >/dev/null 2>&1; then useradd -m -u ${UID} -g ${GID} ${USERNAME}; fi
 
-# Create a working directory and set permissions
-RUN mkdir -p ${WORKDIR} && \
-    if ! id -u ${UID} >/dev/null 2>&1; then chown -R ${USERNAME}:${GROUPNAME} ${WORKDIR}; fi
+RUN mkdir -p ${WORKDIR} && chown -R ${UID}:${GID} ${WORKDIR}
 
-# Set working directory in the container
 WORKDIR ${WORKDIR}
 
-# Copy the requirements file to the container
-COPY requirements.txt ./api/
+# Install uv
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
 
-# Install Python dependencies
-RUN pip install --no-cache-dir -r ./api/requirements.txt
+# Copy dependency files
+COPY pyproject.toml uv.lock ./
 
-# Copy the application source code
-#COPY . .
+# Install dependencies
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --frozen --no-dev --no-install-project
 
-# Switch to the non-root user
+# Copy application code
+COPY api/ ./api/
+
+RUN chown -R ${UID}:${GID} ${WORKDIR}
+
 USER ${UID}:${GID}
 
-# Command to run the Celery worker
-CMD ["celery", "-A", "your_project_name", "worker", "--loglevel=info"]
-
+# Fixed placeholder command
+CMD ["uv", "run", "celery", "-A", "api.celery_app", "worker", "--loglevel=info", "--pool=gevent"]
