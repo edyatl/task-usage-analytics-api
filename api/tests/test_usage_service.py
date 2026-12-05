@@ -283,7 +283,7 @@ class TestUsageService:
         # Use UTC date to match the service's datetime.now(UTC).date() call
         today = datetime.now(UTC).date()
 
-        # 3 get_usage_stats calls × 2 execute calls each = 6 side_effect entries
+        # 3 get_usage_stats calls x 2 execute calls each = 6 side_effect entries
         mock_session.execute.side_effect = [
             # call 1: days=None  → 7-day window, 1 representative row
             _user_result(),

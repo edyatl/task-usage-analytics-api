@@ -1,4 +1,7 @@
+from typing import Annotated
+
 from fastapi import APIRouter, Depends
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.auth.dependencies import get_current_user
 from api.db import get_session
@@ -15,7 +18,10 @@ usage_router = APIRouter()
     summary="Compute usage statistics for a single user over a rolling date window.",
 )
 async def get_usage_stats(
-    days: int | None = None, user: Users = Depends(get_current_user), session=Depends(get_session)
+    days: int | None = None,
+    *,
+    user: Annotated[Users, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_session)],
 ):
     usage_service = UsageService()
     usage_stats = await usage_service.get_usage_stats(user["user_id"], session, days)

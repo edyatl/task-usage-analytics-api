@@ -5,7 +5,7 @@ https://github.com/edyatl
 
 """
 
-from typing import Any  # Import Any type
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from fastapi.responses import JSONResponse
@@ -67,5 +67,5 @@ async def logout() -> Response:
 
 
 @auth_router.get("/me", response_model=dict[str, str])
-async def get_me(user: dict[str, Any] = Depends(get_current_user)):
+async def get_me(user: Annotated[dict[str, Any], Depends(get_current_user)]):
     return AuthService.get_me(user)

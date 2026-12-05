@@ -251,7 +251,7 @@ class UsageService:
         corrupts the other.
         """
         if not days_list:
-            empty_date = str(date.today())
+            empty_date = str(datetime.now(UTC).date())
             return SummaryStats(
                 total_committed=0,
                 avg_daily=0.0,
