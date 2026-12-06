@@ -1,27 +1,30 @@
 #!/usr/bin/env python3
 """
+Application configuration (env + optional local .env).
+
 Developed by @edyatl <edyatl@yandex.ru> April 2026
 https://github.com/edyatl
 
 """
 
-import os
+from pathlib import Path
 
 from dotenv import load_dotenv
-from pydantic import ConfigDict, Field
-from pydantic_settings import BaseSettings
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
-# Load environment variables from the .env file
-project_dotenv = os.path.join(os.path.dirname(__file__), "../.env")
-if os.path.exists(project_dotenv):
-    load_dotenv(project_dotenv)
-else:
-    raise FileNotFoundError(f".env file is required but not found at {project_dotenv}")
+_ENV_PATH = Path(__file__).resolve().parent / "../.env"
+
+if _ENV_PATH.is_file():
+    load_dotenv(_ENV_PATH)
 
 
 class Configuration(BaseSettings):
-    model_config = ConfigDict(
-        env_file=project_dotenv, env_file_encoding="utf-8", case_sensitive=True
+    model_config = SettingsConfigDict(
+        env_file=_ENV_PATH if _ENV_PATH.is_file() else None,
+        env_file_encoding="utf-8",
+        case_sensitive=True,
+        extra="ignore",
     )
 
     # Application settings
