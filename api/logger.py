@@ -10,7 +10,7 @@ import inspect
 import logging
 import sys
 from collections.abc import Callable
-from typing import Any
+from typing import Any, TextIO
 
 from api.config import config as cfg
 
@@ -19,7 +19,7 @@ _DATE_FORMAT = "%Y-%m-%d %H:%M:%S"
 _FORMATTER = logging.Formatter(_LOG_FORMAT, _DATE_FORMAT)
 
 
-def _build_stdout_handler() -> logging.StreamHandler:
+def _build_stdout_handler() -> logging.StreamHandler[TextIO]:
     """Return a StreamHandler writing to stdout with the shared formatter."""
     handler = logging.StreamHandler(sys.stdout)
     handler.setFormatter(_FORMATTER)
@@ -54,16 +54,22 @@ def get_func_logger() -> logging.Logger:
         log = get_func_logger()
         log.info("started")
     """
-    frame = inspect.currentframe().f_back
-    name = (
-        frame.f_globals.get("__name__", "<unknown>")
-        if frame.f_code.co_name == "<module>"
-        else frame.f_code.co_name
-    )
+    current_frame = inspect.currentframe()
+    frame = current_frame.f_back if current_frame else None
+
+    if frame is None:
+        name = "<unknown>"
+    else:
+        name = (
+            frame.f_globals.get("__name__", "<unknown>")
+            if frame.f_code.co_name == "<module>"
+            else frame.f_code.co_name
+        )
+
     return _configure_logger(logging.getLogger(name))
 
 
-def log_entry_exit(logger: logging.Logger) -> Callable:
+def log_entry_exit(logger: logging.Logger) -> Callable[..., Any]:
     """
     Decorator — emit DEBUG lines on function entry and exit.
 
@@ -73,7 +79,7 @@ def log_entry_exit(logger: logging.Logger) -> Callable:
             ...
     """
 
-    def decorator(func: Callable) -> Callable:
+    def decorator(func: Callable[..., Any]) -> Callable[..., Any]:
         @functools.wraps(func)
         def wrapper(*args: Any, **kwargs: Any) -> Any:
             logger.debug("→ %s  args=%s  kwargs=%s", func.__name__, args, kwargs)
