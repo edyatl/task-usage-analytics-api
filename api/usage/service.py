@@ -5,21 +5,29 @@ https://github.com/edyatl
 
 """
 
+from collections.abc import Sequence
 from datetime import UTC, date, datetime, timedelta
 
 import sqlalchemy as sa
 from sqlalchemy import func
+from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
 from api.config import config as settings
-from api.db import AsyncSession
 from api.logger import get_cls_logger
-from api.models import DailyUsageEvents, Users
+from api.models import Users
 from api.usage.schemas import DayStats, PeakDay, Period, SummaryStats, UsageStats
 
 _DEFAULT_DAILY_LIMIT: int = 30
 _MIN_DAYS: int = 1
 _MAX_DAYS: int = 90
+
+_USAGE_EVENTS = sa.table(
+    "daily_usage_events",
+    sa.column("user_id", sa.Integer()),
+    sa.column("date_key", sa.String()),
+    sa.column("committed_at", sa.DateTime()),
+)
 
 
 class UsageService:
@@ -140,7 +148,7 @@ class UsageService:
         user_id: int,
         date_from: date,
         date_to: date,
-    ) -> sa.Select:
+    ) -> sa.Select[tuple[date, int, int]]:
         """Build the SQL query for daily usage statistics.
 
         Args:
@@ -171,10 +179,10 @@ class UsageService:
             sa.select(date_spine.c.day, committed_expr, reserved_expr)
             .select_from(date_spine)
             .outerjoin(
-                DailyUsageEvents,
+                _USAGE_EVENTS,
                 sa.and_(
-                    DailyUsageEvents.date_key == date_key_expr,
-                    DailyUsageEvents.user_id == user_id,
+                    _USAGE_EVENTS.c.date_key == date_key_expr,
+                    _USAGE_EVENTS.c.user_id == user_id,
                 ),
             )
             .group_by(date_spine.c.day)
@@ -183,15 +191,16 @@ class UsageService:
 
         return query
 
-    def _committed_expr(self) -> sa.ColumnElement:
+    @staticmethod
+    def _committed_expr() -> sa.ColumnElement[int]:
         """Expression for committed events."""
         return func.coalesce(
             func.sum(
                 sa.case(
                     (
                         sa.and_(
-                            DailyUsageEvents.user_id.is_not(None),
-                            DailyUsageEvents.committed_at.is_not(None),
+                            _USAGE_EVENTS.c.user_id.is_not(None),
+                            _USAGE_EVENTS.c.committed_at.is_not(None),
                         ),
                         1,
                     ),
@@ -201,15 +210,16 @@ class UsageService:
             0,
         ).label("committed")
 
-    def _reserved_expr(self) -> sa.ColumnElement:
+    @staticmethod
+    def _reserved_expr() -> sa.ColumnElement[int]:
         """Expression for reserved events."""
         return func.coalesce(
             func.sum(
                 sa.case(
                     (
                         sa.and_(
-                            DailyUsageEvents.user_id.is_not(None),
-                            DailyUsageEvents.committed_at.is_(None),
+                            _USAGE_EVENTS.c.user_id.is_not(None),
+                            _USAGE_EVENTS.c.committed_at.is_(None),
                         ),
                         1,
                     ),
@@ -221,7 +231,7 @@ class UsageService:
 
     @staticmethod
     def _transform_daily_stats_rows(
-        rows: list[tuple[date, int, int]], daily_limit: int
+        rows: Sequence[sa.Row[tuple[date, int, int]]], daily_limit: int
     ) -> list[DayStats]:
         """Transform raw query rows into DayStats.
 
