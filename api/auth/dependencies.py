@@ -5,7 +5,7 @@ https://github.com/edyatl
 
 """
 
-from typing import Annotated
+from typing import Annotated, Any
 
 import jwt
 from fastapi import Depends, HTTPException, Request, status
@@ -20,7 +20,7 @@ _bearer = HTTPBearer(auto_error=False)
 def get_current_user(
     request: Request,
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
-) -> dict:
+) -> dict[str, Any]:
     """Resolve the caller identity from HttpOnly cookie or Bearer header.
 
     Cookie takes precedence so browser clients work without JS token handling.

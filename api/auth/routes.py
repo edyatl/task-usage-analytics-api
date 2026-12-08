@@ -67,5 +67,5 @@ async def logout() -> Response:
 
 
 @auth_router.get("/me", response_model=dict[str, str])
-async def get_me(user: Annotated[dict[str, Any], Depends(get_current_user)]):
+async def get_me(user: Annotated[dict[str, Any], Depends(get_current_user)]) -> dict[str, str]:
     return AuthService.get_me(user)
