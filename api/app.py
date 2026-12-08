@@ -1,98 +1,101 @@
 #!/usr/bin/env python3
 """
+The FastAPI application instance.
+
 Developed by @edyatl <edyatl@yandex.ru> April 2026
 https://github.com/edyatl
 
 """
 
 import logging
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from redis import asyncio as aioredis
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engine
-from sqlalchemy.orm import sessionmaker
 
 from api.auth.routes import auth_router
 from api.config import config as cfg
-
-# Logging setup
+from api.db import engine
 from api.logger import get_func_logger
 from api.usage.routes import usage_router
 
 logger = get_func_logger()
 
-# Suppress INFO logs for specific libraries
-logging.getLogger("fastapi").setLevel(logging.DEBUG if cfg.DEBUG else logging.ERROR)
-logging.getLogger("sqlalchemy").setLevel(logging.DEBUG if cfg.DEBUG else logging.ERROR)
 
-# FastAPI app initialization
-app = FastAPI(title=cfg.APP_NAME)
-
-app.include_router(auth_router, prefix="/api/auth", tags=["auth"])
-app.include_router(usage_router, prefix="/api/usage", tags=["usage"])
-
-APP_URL = cfg.APP_URL
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["http://localhost:8080", APP_URL],  # frontend origin here
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
-# Database settings
-DATABASE_URL = cfg.DATABASE_URL
-engine: AsyncEngine = create_async_engine(DATABASE_URL, echo=False)
-AsyncSessionLocal = sessionmaker(
-    autocommit=False, autoflush=False, bind=engine, class_=AsyncSession
-)
-
-# Redis settings
-REDIS_URL = cfg.REDIS_URL
-redis_client = aioredis.from_url(REDIS_URL, password=cfg.REDIS_PASSWORD)
+def _configure_logging() -> None:
+    """Configure log levels for third-party libraries based on debug mode."""
+    log_level = logging.DEBUG if cfg.DEBUG else logging.ERROR
+    logging.getLogger("fastapi").setLevel(log_level)
+    logging.getLogger("sqlalchemy").setLevel(log_level)
 
 
-@app.on_event("startup")
-async def test_services():
-    """Test database and Redis connectivity on startup."""
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
+    """Manage startup connectivity checks and graceful resource shutdown."""
+    redis_client: aioredis.Redis = aioredis.from_url(
+        cfg.REDIS_URL,
+        password=cfg.REDIS_PASSWORD,
+    )
+    app.state.redis = redis_client
+
     logger.info("Starting service checks...")
 
     try:
         async with engine.connect() as conn:
             await conn.execute(text("SELECT 1"))
         logger.info("Database connection: OK")
-    except Exception as e:
-        logger.error(f"Database connection: FAILED ({e})")
+    except Exception as exc:
+        logger.error("Database connection: FAILED (%s)", exc)
 
     try:
         await redis_client.ping()
         logger.info("Redis connection: OK")
-    except Exception as e:
-        logger.error(f"Redis connection: FAILED ({e})")
+    except Exception as exc:
+        logger.error("Redis connection: FAILED (%s)", exc)
 
     logger.info("Service checks completed.")
 
-    # Try to initialize database
-    # try:
-    # await init_db()
-    # logger.info("Database initialization: OK")
-    # except Exception as e:
-    # logger.error(f"Database initialization: FAILED ({e})")
+    try:
+        yield
+    finally:
+        logger.info("Shutting down services...")
+        await redis_client.aclose()
+        await engine.dispose()
+        logger.info("Services shut down successfully.")
 
 
-@app.get("/")
-async def root():
-    """Test endpoint to verify FastAPI is operating normally."""
-    return {"message": "FastAPI is operating normally."}
+def create_app() -> FastAPI:
+    """Create and configure the FastAPI application instance."""
+    _configure_logging()
+
+    app = FastAPI(
+        title=cfg.APP_NAME,
+        lifespan=lifespan,
+    )
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["http://localhost:8080", cfg.APP_URL],
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    app.include_router(auth_router, prefix="/api/auth", tags=["auth"])
+    app.include_router(usage_router, prefix="/api/usage", tags=["usage"])
+
+    @app.get("/", response_class=JSONResponse)
+    async def root() -> JSONResponse:
+        """Test endpoint to verify FastAPI is operating normally."""
+        return JSONResponse(
+            content={"message": "FastAPI is operating normally."},
+        )
+
+    return app
 
 
-@app.on_event("shutdown")
-async def shutdown_services():
-    """Gracefully close services on shutdown."""
-    logger.info("Shutting down services...")
-    await redis_client.close()
-    await engine.dispose()
-    logger.info("Services shut down successfully.")
+app = create_app()
