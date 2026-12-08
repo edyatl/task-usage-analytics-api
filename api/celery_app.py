@@ -47,7 +47,7 @@ celery_app.conf.beat_schedule = {
 @celery_app.task(
     name="call_celery_task",
 )
-def call_celery_task():
+def call_celery_task() -> None:
     """
     Celery task template.
     """
