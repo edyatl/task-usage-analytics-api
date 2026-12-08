@@ -20,7 +20,7 @@ from api.usage.service import UsageService
 
 
 @pytest_asyncio.fixture
-async def mock_session():
+async def mock_session() -> MagicMock:
     """Async-compatible mock of AsyncSession."""
     session = MagicMock()
     session.execute = AsyncMock()
@@ -49,7 +49,9 @@ def _make_user(plan_tier: str = "pro") -> SimpleNamespace:
 
 class TestUsageService:
     @pytest.mark.asyncio
-    async def test_only_committed_counts_in_usage_reserved_shown_separately(self, mock_session):
+    async def test_only_committed_counts_in_usage_reserved_shown_separately(
+        self, mock_session: MagicMock
+    ) -> None:
         """committed and reserved are tracked independently; utilization uses
         only committed / daily_limit."""
 
@@ -87,7 +89,7 @@ class TestUsageService:
         assert day.utilization == pytest.approx(0.5, rel=1e-4)
 
     @pytest.mark.asyncio
-    async def test_fetch_daily_stats_directly(self, mock_session):
+    async def test_fetch_daily_stats_directly(self, mock_session: MagicMock) -> None:
         """Unit-test _fetch_daily_stats in isolation, bypassing _resolve_plan."""
 
         daily_limit = 10
@@ -115,7 +117,7 @@ class TestUsageService:
         assert days_list[0].utilization == pytest.approx(0.5, rel=1e-4)
 
     @pytest.mark.asyncio
-    async def test_expired_reserved_events_are_excluded(self, mock_session):
+    async def test_expired_reserved_events_are_excluded(self, mock_session: MagicMock) -> None:
         """SQL aggregation excludes reserved events older than 15 minutes;
         _fetch_daily_stats returns only the fresh reserved count."""
         user_id = 1
@@ -146,7 +148,7 @@ class TestUsageService:
         assert days_list[0].utilization == pytest.approx(0.0, abs=1e-4)
 
     @pytest.mark.asyncio
-    async def test_missing_days_return_zero_values(self, mock_session):
+    async def test_missing_days_return_zero_values(self, mock_session: MagicMock) -> None:
         """If there are no usage events on a particular day, that day must still
         appear in the `days` array with committed=0, reserved=0, utilization=0."""
         user_id = 1
@@ -193,7 +195,9 @@ class TestUsageService:
                 assert day.utilization == 0.0
 
     @pytest.mark.asyncio
-    async def test_day_with_no_activity_returns_zero_committed_and_reserved(self, mock_session):
+    async def test_day_with_no_activity_returns_zero_committed_and_reserved(
+        self, mock_session: MagicMock
+    ) -> None:
         user_id = 1
         daily_limit = 10
         target_date = date(2024, 1, 1)
@@ -220,7 +224,9 @@ class TestUsageService:
         assert day.utilization == pytest.approx(0.0, abs=1e-4)
 
     @pytest.mark.asyncio
-    async def test_day_with_no_db_rows_returns_zero_committed_and_reserved(self, mock_session):
+    async def test_day_with_no_db_rows_returns_zero_committed_and_reserved(
+        self, mock_session: MagicMock
+    ) -> None:
         """
         Regression test: LEFT JOIN ghost rows have committed_at IS NULL,
         which an unguarded CASE incorrectly counts as reserved=1.
@@ -265,7 +271,7 @@ class TestUsageService:
         assert day.utilization == pytest.approx(0.0, abs=1e-4)
 
     @pytest.mark.asyncio
-    async def test_days_parameter_validation_and_clamping(self, mock_session):
+    async def test_days_parameter_validation_and_clamping(self, mock_session: MagicMock) -> None:
         """days=None defaults to 7; days=0 clamps to 1; days=91 clamps to 90."""
         user_id = 1
         daily_limit = 10
@@ -275,7 +281,7 @@ class TestUsageService:
             r.scalars.return_value.first.return_value = _make_user("pro")
             return r
 
-        def _agg_result(rows: list) -> MagicMock:
+        def _agg_result(rows: list[SimpleNamespace]) -> MagicMock:
             r = MagicMock()
             r.all.return_value = rows
             return r
